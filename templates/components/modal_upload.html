@@ -1,0 +1,310 @@
+<!-- AREA POP-UP MODAL VALIDASI -->
+<div x-show="uploadModalOpen" style="display: none;" 
+     x-data="{ 
+        step: 1, 
+        fileName: '', 
+        pdfUrl: '',
+        hasil: {
+            perihal: '',
+            tanggal_acara: '',
+            waktu: '',
+            tipe_lokasi: 'Offline',
+            detail_lokasi: '',
+            meeting_id: '',
+            passcode: ''
+        },
+        handleFile(event) {
+            const file = event.target.files[0];
+            if(file) {
+                this.fileName = file.name;
+                this.pdfUrl = URL.createObjectURL(file);
+            }
+        },
+        async mulaiEkstrak() {
+            if (!this.fileName) return;
+            
+            this.step = 2; 
+
+            const formData = new FormData();
+            const fileInput = document.getElementById('dropzone-file');
+            formData.append('file_pdf', fileInput.files[0]); 
+
+            try {
+                const response = await fetch('/api/ekstrak-pdf/', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.status === 'success') {
+                    const aiData = result.data;
+                    this.hasil.perihal = aiData.perihal || '';
+                    this.hasil.tanggal_acara = aiData.tanggal_acara || '';
+                    this.hasil.waktu = aiData.waktu || '';
+                    this.hasil.tipe_lokasi = aiData.tipe_lokasi === 'Online' ? 'Online' : 'Offline';
+                    this.hasil.detail_lokasi = aiData.detail_lokasi || '';
+                    this.hasil.meeting_id = '';
+                    this.hasil.passcode = '';
+                    
+                    this.step = 3; 
+                } else {
+                    alert('Dokumen tidak dapat diproses: ' + result.message);
+                    this.step = 1; 
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Koneksi ke server terputus. Silakan coba beberapa saat lagi.');
+                this.step = 1; 
+            }
+        },
+        tutupModal() {
+            // Perbaikan Alpine.js v3: wajib menggunakan 'this.'
+            this.uploadModalOpen = false;
+            setTimeout(() => {
+                this.step = 1;
+                this.fileName = '';
+                this.pdfUrl = '';
+                this.hasil.perihal = '';
+                this.hasil.tanggal_acara = '';
+                this.hasil.waktu = '';
+                this.hasil.tipe_lokasi = 'Offline';
+                this.hasil.detail_lokasi = '';
+                this.hasil.meeting_id = '';
+                this.hasil.passcode = '';
+            }, 300);
+        },
+        async simpanAgenda() {
+            const formData = new FormData();
+            formData.append('perihal', this.hasil.perihal);
+            formData.append('tanggal_acara', this.hasil.tanggal_acara);
+            formData.append('waktu', this.hasil.waktu);
+            formData.append('tipe_lokasi', this.hasil.tipe_lokasi);
+            formData.append('detail_lokasi', this.hasil.detail_lokasi);
+            
+            formData.append('meeting_id', this.hasil.meeting_id);
+            formData.append('passcode', this.hasil.passcode);
+            
+            const fileInput = document.getElementById('dropzone-file');
+            if (fileInput.files.length > 0) {
+                formData.append('file_pdf', fileInput.files[0]);
+            }
+
+            try {
+                const response = await fetch('/api/simpan-agenda/', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                if (response.ok && result.status === 'success') {
+                    window.dispatchEvent(new CustomEvent('tampilkan-pesan', { detail: 'Data agenda telah berhasil disimpan ke dalam sistem.' }));
+                    this.tutupModal();
+                    
+                    if (result.data) {
+                        window.dispatchEvent(new CustomEvent('agenda-ditambahkan', { detail: result.data }));
+                    } else {
+                        setTimeout(() => window.location.reload(), 1500);
+                    }
+                } else {
+                    alert('Data belum dapat disimpan: ' + result.message);
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Terjadi kendala saat menyimpan data. Silakan coba kembali.');
+            }
+        }
+     }"
+     class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 backdrop-blur-sm p-6"
+     x-transition:enter="ease-out duration-300"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100"
+     x-transition:leave="ease-in duration-200"
+     x-transition:leave-start="opacity-100"
+     x-transition:leave-end="opacity-0">
+
+    <!-- KOTAK MODAL UTAMA -->
+    <div class="w-full mx-auto bg-white shadow-2xl rounded-2xl border border-gray-100 flex flex-col overflow-hidden transition-all duration-500 ease-in-out"
+         :class="step === 3 ? 'max-w-7xl h-[85vh]' : 'max-w-lg h-[460px]'"
+         @click.away="tutupModal()">
+            
+        <!-- Header Modal -->
+        <div class="flex items-center justify-between border-b border-gray-100 bg-white shrink-0" style="padding: 22px 32px;">
+            <h3 class="text-gray-900 flex items-center tracking-tight" style="gap: 14px; font-size: 16px; font-weight: 600; margin: 0;">
+                <div class="bg-brand-50 rounded-lg text-brand-600 flex items-center justify-center" style="padding: 8px;">
+                    <i data-lucide="file-text" class="w-5 h-5 shrink-0"></i>
+                </div>
+                <span x-text="step === 3 ? 'Pemeriksaan Data Agenda' : 'Unggah Dokumen Agenda'"></span>
+            </h3>
+            <button @click="tutupModal()" class="text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-all rounded-xl shrink-0 focus:outline-none flex items-center justify-center" style="padding: 8px;">
+                <i data-lucide="x" class="w-5 h-5 shrink-0"></i>
+            </button>
+        </div>
+
+        <!-- Body Modal -->
+        <div class="flex-1 flex flex-col overflow-hidden bg-white">
+            
+            <!-- STEP 1: AREA UPLOAD FILE -->
+            <div x-show="step === 1" class="flex flex-col h-full w-full p-8">
+                <div class="flex-1 flex flex-col w-full" style="margin-bottom: 32px;">
+                    <label for="dropzone-file" class="flex flex-col items-center justify-center w-full h-full border-2 border-dashed border-gray-300 rounded-2xl cursor-pointer bg-gray-50/50 hover:bg-brand-50/30 hover:border-brand-400 transition-all duration-200 group overflow-hidden p-6">
+                        
+                        <!-- State Kosong -->
+                        <div class="flex flex-col items-center justify-center text-center" x-show="!fileName">
+                            <div class="p-4 bg-white rounded-xl shadow-sm border border-gray-100 group-hover:scale-110 group-hover:-translate-y-1 transition-transform duration-300 ease-out" style="margin-bottom: 16px;">
+                                <i data-lucide="upload-cloud" class="w-8 h-8 text-brand-500 shrink-0"></i>
+                            </div>
+                            <p class="text-sm font-medium text-gray-600" style="margin-bottom: 8px;"><span class="text-brand-600 font-semibold">Pilih dokumen PDF</span> atau seret berkas ke area ini.</p>
+                            <p class="text-xs text-gray-400">Format PDF dengan ukuran maksimal 5 MB.</p>
+                        </div>
+                        
+                        <!-- State Terisi -->
+                        <div class="flex flex-col items-center justify-center text-center w-full" x-show="fileName" style="display: none;">
+                            <div class="p-4 bg-brand-100 rounded-xl shrink-0 text-brand-600" style="margin-bottom: 16px;">
+                                <i data-lucide="file-check-2" class="w-8 h-8 shrink-0"></i>
+                            </div>
+                            <div class="w-full px-8 min-w-0">
+                                <p class="text-sm font-semibold text-gray-900 truncate w-full" x-text="fileName"></p>
+                            </div>
+                            <p class="text-xs text-brand-500 font-medium hover:underline" style="margin-top: 12px;">Pilih Dokumen Lain</p>
+                        </div>
+                        
+                        <input id="dropzone-file" name="file_pdf" type="file" accept="application/pdf" class="hidden" @change="handleFile($event)" />
+                    </label>
+                </div>
+                
+                <div class="flex justify-end shrink-0" style="gap: 16px;">
+                    <button @click="tutupModal()" class="px-6 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors" style="padding-top: 10px; padding-bottom: 10px;">
+                        Batal
+                    </button>
+                    <button @click="mulaiEkstrak()" :disabled="!fileName" :class="!fileName ? 'opacity-50 cursor-not-allowed bg-brand-300 text-white' : 'bg-brand-500 hover:bg-brand-600 text-white shadow-lg shadow-brand-500/20 hover:-translate-y-0.5'" class="px-6 text-sm font-semibold rounded-xl transition-all duration-200 flex items-center gap-2" style="padding-top: 10px; padding-bottom: 10px;">
+                        <i data-lucide="bot" class="w-4 h-4 shrink-0"></i> Proses Dokumen
+                    </button>
+                </div>
+            </div>
+
+            <!-- STEP 2: ANIMASI LOADING -->
+            <div x-show="step === 2" style="display: none;" class="flex flex-col h-full w-full items-center justify-center p-8 bg-white">
+                <div class="relative w-24 h-24 shrink-0" style="margin-bottom: 24px;">
+                    <div class="absolute inset-0 border-4 border-gray-100 rounded-full"></div>
+                    <div class="absolute inset-0 border-4 border-brand-500 rounded-full border-t-transparent animate-spin"></div>
+                    <div class="absolute inset-0 flex items-center justify-center text-brand-500">
+                        <i data-lucide="scan-text" class="w-8 h-8 shrink-0 animate-pulse"></i>
+                    </div>
+                </div>
+                <h4 class="text-xl font-bold text-gray-900 tracking-tight" style="margin-bottom: 12px;">Sedang memproses dokumen...</h4>
+                <p class="text-sm text-gray-500 text-center max-w-sm leading-relaxed">Sistem sedang membaca isi dokumen dan menyiapkan data agenda. Mohon tunggu beberapa saat.</p>
+            </div>
+
+            <!-- STEP 3: FORM & PDF SPLIT -->
+            <div x-show="step === 3" style="display: none;" class="flex flex-col h-full w-full p-8">
+                
+                <div class="grid grid-cols-12 h-full w-full min-h-0" style="gap: 32px;">
+                    
+                    <!-- Kiri: Form -->
+                    <div class="col-span-5 flex flex-col h-full min-h-0">
+                        
+                        <!-- Alert Box -->
+                        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start shrink-0" style="margin-bottom: 24px; gap: 14px;">
+                            <div class="mt-0.5">
+                                <i data-lucide="info" class="w-5 h-5 text-blue-600 shrink-0"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <h5 class="text-sm font-bold text-blue-900" style="margin-bottom: 6px;">Tinjau Hasil Pembacaan</h5>
+                                <p class="text-xs text-blue-800 leading-relaxed">
+                                    Periksa kembali data hasil pembacaan dokumen. Apabila terdapat informasi yang belum sesuai, lakukan penyesuaian sebelum data disimpan.
+                                </p>
+                            </div>
+                        </div>
+
+                       <form @submit.prevent="simpanAgenda()" class="flex-1 flex flex-col min-h-0">
+                            {% csrf_token %}
+                            <div class="flex-1 overflow-y-auto pr-4 custom-scrollbar min-h-0 pb-4" style="display: flex; flex-direction: column; gap: 24px;">
+                                
+                                <!-- NAMA KEGIATAN -->
+                                <div>
+                                    <label class="block text-sm font-semibold text-gray-700" style="margin-bottom: 10px;">Nama Kegiatan</label>
+                                    <textarea x-model="hasil.perihal" name="perihal" rows="3" class="w-full rounded-xl border border-gray-300 bg-white text-sm text-gray-900 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/20 transition-all resize-none shadow-sm placeholder-gray-400" style="padding: 12px 16px;" required></textarea>
+                                </div>
+                                
+                                <!-- TANGGAL & WAKTU -->
+                                <div class="grid grid-cols-2" style="gap: 20px;">
+                                    <div>
+                                        <label class="block text-sm font-semibold text-gray-700" style="margin-bottom: 10px;">Tanggal Pelaksanaan</label>
+                                        <input type="date" x-model="hasil.tanggal_acara" name="tanggal_acara" class="w-full rounded-xl border border-gray-300 bg-white text-sm text-gray-900 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/20 transition-all shadow-sm" style="padding: 12px 16px;" required>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-semibold text-gray-700" style="margin-bottom: 10px;">Waktu Pelaksanaan</label>
+                                        <input type="text" x-model="hasil.waktu" name="waktu" placeholder="Contoh: 09.00 WITA s.d. selesai" class="w-full rounded-xl border border-gray-300 bg-white text-sm text-gray-900 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/20 transition-all shadow-sm" style="padding: 12px 16px;" required>
+                                    </div>
+                                </div>
+                                
+                                <!-- METODE PELAKSANAAN & LOKASI/LINK -->
+                                <div class="grid grid-cols-12" style="gap: 20px;">
+                                    <div class="col-span-5">
+                                        <label class="block text-sm font-semibold text-gray-700" style="margin-bottom: 10px;">Metode Pelaksanaan</label>
+                                        <select x-model="hasil.tipe_lokasi" name="tipe_lokasi" class="w-full rounded-xl border border-gray-300 bg-white text-sm text-gray-900 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/20 transition-all shadow-sm" style="padding: 12px 16px;">
+                                            <option value="Offline">Offline</option>
+                                            <option value="Online">Online</option>
+                                        </select>
+                                    </div>
+                                    
+                                    <div class="col-span-7">
+                                        <!-- Label berubah dinamis tergantung pilihan Online/Offline -->
+                                        <label class="block text-sm font-semibold text-gray-700" style="margin-bottom: 10px;" x-text="hasil.tipe_lokasi === 'Online' ? 'Tautan (Link) Pertemuan' : 'Detail Tempat / Lokasi'"></label>
+                                        <input type="text" x-model="hasil.detail_lokasi" name="detail_lokasi" :placeholder="hasil.tipe_lokasi === 'Online' ? 'Contoh: https://zoom.us/j/1234...' : 'Contoh: Ruang Rapat Lt. 4'" class="w-full rounded-xl border border-gray-300 bg-white text-sm text-gray-900 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/20 transition-all shadow-sm placeholder-gray-400" style="padding: 12px 16px;" required>
+                                    </div>
+                                </div>
+
+                                <!-- MEETING ID & PASSCODE (Hanya muncul jika Online) -->
+                                <div class="grid grid-cols-2" style="gap: 20px;" 
+                                    x-show="hasil.tipe_lokasi === 'Online'" 
+                                    x-transition:enter="transition ease-out duration-300"
+                                    x-transition:enter-start="opacity-0 -translate-y-2"
+                                    x-transition:enter-end="opacity-100 translate-y-0"
+                                    style="display: none;">
+                                    <div>
+                                        <label class="block text-sm font-semibold text-gray-700" style="margin-bottom: 10px;">Meeting ID <span class="text-xs font-normal text-gray-400">(Opsional)</span></label>
+                                        <input type="text" x-model="hasil.meeting_id" name="meeting_id" placeholder="Contoh: 812 3456 7890" class="w-full rounded-xl border border-gray-300 bg-white text-sm text-gray-900 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/20 transition-all shadow-sm placeholder-gray-400" style="padding: 12px 16px;">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-semibold text-gray-700" style="margin-bottom: 10px;">Passcode <span class="text-xs font-normal text-gray-400">(Opsional)</span></label>
+                                        <input type="text" x-model="hasil.passcode" name="passcode" placeholder="Contoh: 2026" class="w-full rounded-xl border border-gray-300 bg-white text-sm text-gray-900 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/20 transition-all shadow-sm placeholder-gray-400" style="padding: 12px 16px;">
+                                    </div>
+                                </div>
+
+                            </div>
+
+                            <!-- TOMBOL SUBMIT -->
+                            <div class="border-t border-gray-200 flex justify-between items-center shrink-0" style="margin-top: 24px; padding-top: 24px; gap: 16px;">
+                                <button type="button" @click="step = 1" class="text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors flex items-center gap-1.5">
+                                    <i data-lucide="arrow-left" class="w-4 h-4 shrink-0"></i> Pilih Dokumen Lain
+                                </button>
+                                <button type="submit" class="text-sm font-bold text-white bg-brand-500 hover:bg-brand-600 rounded-xl shadow-lg shadow-brand-500/20 transition-all hover:-translate-y-0.5 flex items-center gap-2" style="padding: 12px 24px;">
+                                    <i data-lucide="check-circle" class="w-4 h-4 shrink-0"></i> Simpan Data Agenda
+                                </button>
+                            </div>
+                        </form>
+                    </div> 
+
+                    <!-- Kanan: PDF -->
+                    <div class="col-span-7 bg-gray-50/80 rounded-2xl border border-gray-200 flex flex-col h-full min-h-0 overflow-hidden">
+                        <div class="bg-white px-4 py-3 border-b border-gray-200 flex items-center gap-3 shrink-0">
+                            <div class="p-1.5 bg-red-50 text-red-600 rounded-lg shrink-0 border border-red-100">
+                                <i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-semibold text-gray-800 truncate w-full" x-text="fileName"></p>
+                            </div>
+                        </div>
+                        <div class="flex-1 w-full h-full bg-gray-200/50 p-3">
+                            <iframe :src="pdfUrl" class="w-full h-full rounded-xl border border-gray-300 shadow-sm bg-white" type="application/pdf"></iframe>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>

@@ -1,0 +1,93 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Agenda Lokal{% endblock %}</title>
+
+    <link rel="icon" href="{% static 'img/favicon.ico' %}" type="image/x-icon">
+    <!-- Font Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <link rel="stylesheet" href="{% static 'css/output.css' %}">
+
+    <!-- 1. Script Global DOCMAN (WAJIB diletakkan di atas Alpine.js) -->
+    <script defer src="{% static 'js/main.js' %}"></script>
+
+    <!-- 2. Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    
+    <!-- 3. Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<!-- Alpine.js globalApp() dipanggil dari static/js/main.js -->
+<body x-data="globalApp()" 
+      x-init="initApp()"
+      @buka-modal-surat.window="uploadModalOpen = true" 
+      @tampilkan-pesan.window="showToast($event.detail)"
+      class="text-gray-800 bg-gray-50 font-sans antialiased overflow-hidden selection:bg-brand-100 selection:text-brand-900">
+
+    <div class="flex h-screen w-full">
+
+        <!-- MEMANGGIL KOMPONEN SIDEBAR -->
+        {% include 'includes/sidebar.html' %}
+
+        <!-- KONTEN UTAMA -->
+        <main class="flex-1 flex flex-col relative h-full overflow-hidden bg-[#F9FAFB] transition-all duration-300 ease-out transform"
+              :class="pageReady ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'">
+            
+            <!-- Header (Tetap dipertahankan di base.html untuk blok dinamis Django) -->
+            <header x-data="{ 
+                        waktu: '', 
+                        updateWaktu() { 
+                            const now = new Date();
+                            const opsiTanggal = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+                            const opsiJam = { hour: '2-digit', minute: '2-digit' };
+                            const tanggal = now.toLocaleDateString('id-ID', opsiTanggal);
+                            const jam = now.toLocaleTimeString('id-ID', opsiJam).replace('.', ':');
+                            this.waktu = `${tanggal} • ${jam} WITA`; 
+                        } 
+                    }" 
+                    x-init="updateWaktu(); setInterval(() => updateWaktu(), 1000);"
+                    class="h-16 bg-white/80 backdrop-blur-md border-b border-gray-200 flex items-center justify-between px-8 z-10 shrink-0 shadow-sm">
+                
+                <div class="flex flex-col justify-center">
+                    <h1 class="text-xl font-bold text-gray-900 tracking-tight leading-none" style="margin-bottom: 4px;">
+                        {% block page_title %}Nama Halaman{% endblock %}
+                    </h1>
+                    <p class="text-xs font-medium text-gray-500 flex items-center gap-1.5">
+                        <i data-lucide="clock" class="w-3.5 h-3.5 shrink-0"></i>
+                        <span x-text="waktu">Sedang memuat waktu</span>
+                    </p>
+                </div>
+                
+                <div class="flex items-center gap-4 shrink-0">
+                    {% block page_actions %}{% endblock %}
+                </div>
+            </header>
+
+            <!-- Main Content Area -->
+            <div class="flex-1 overflow-y-auto p-8 custom-scrollbar">
+                <div class="max-w-7xl mx-auto">
+                    {% block content %}{% endblock %}
+                </div>
+            </div>
+
+        </main>
+
+    </div>
+
+    <!-- MEMANGGIL KOMPONEN MODAL DAN TOAST -->
+    {% include 'components/modal_upload.html' %}
+    {% include 'components/toast.html' %}
+
+    <script>
+        lucide.createIcons();
+    </script>
+</body>
+</html>

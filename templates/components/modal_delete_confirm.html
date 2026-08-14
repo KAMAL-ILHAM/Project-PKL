@@ -1,0 +1,43 @@
+<div x-show="deleteModalOpen" style="display: none;" 
+     class="fixed inset-0 z-[80] flex items-center justify-center bg-gray-900/70 backdrop-blur-sm p-4"
+     x-transition:enter="ease-out duration-300"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100"
+     x-transition:leave="ease-in duration-200"
+     x-transition:leave-start="opacity-100"
+     x-transition:leave-end="opacity-0">
+    
+    <div class="bg-white rounded-[24px] shadow-2xl w-full max-w-sm overflow-hidden" 
+         @click.away="deleteModalOpen = false"
+         x-transition:enter="ease-out duration-300"
+         x-transition:enter-start="opacity-0 translate-y-8 scale-95"
+         x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+         x-transition:leave="ease-in duration-200"
+         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+         x-transition:leave-end="opacity-0 translate-y-8 scale-95">
+        
+        <div class="p-6 md:p-8 text-center relative">
+            <button @click="deleteModalOpen = false" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 bg-gray-50 hover:bg-gray-100 rounded-full p-2 transition-colors">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+
+            <div class="w-16 h-16 rounded-full bg-red-50 mx-auto flex items-center justify-center mb-5 border-[6px] border-red-50/50">
+                <i data-lucide="alert-triangle" class="w-7 h-7 text-red-500"></i>
+            </div>
+            
+            <h3 class="text-xl font-bold text-gray-900 mb-2">Hapus Agenda?</h3>
+            <p class="text-sm text-gray-500 mb-8 leading-relaxed">
+                Apakah Anda yakin ingin menghapus agenda ini? Tindakan ini tidak bisa dibatalkan dan data akan hilang permanen.
+            </p>
+            
+            <div class="flex gap-3 justify-center">
+                <button @click="deleteModalOpen = false" class="px-5 py-2.5 text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-all w-full active:scale-95">
+                    Batal
+                </button>
+                <button @click="konfirmasiHapus()" class="px-5 py-2.5 text-sm font-semibold text-white bg-red-500 hover:bg-red-600 rounded-xl transition-all w-full flex items-center justify-center gap-2 shadow-sm shadow-red-500/30 active:scale-95">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i> Hapus
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

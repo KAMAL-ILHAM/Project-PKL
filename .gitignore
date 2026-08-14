@@ -1,0 +1,26 @@
+# Lingkungan & Rahasia
+.env
+db.sqlite3
+
+# Folder Upload
+media/
+
+# Virtual Environment & Node Modules
+venv/
+node_modules/
+
+# Software Pihak Ketiga Windows (Sangat Besar)
+poppler-26.02.0/
+Tesseract-OCR/
+Tesseract-OCR*
+poppler*
+
+# Script Lokal
+Jalankan_DOCMAN.bat
+
+# File Cache bawaan Python & Mac/Windows
+__pycache__/
+*.py[cod]
+*$py.class
+.DS_Store
+Thumbs.db
