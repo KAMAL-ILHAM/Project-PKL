@@ -26,6 +26,7 @@ def api_simpan_agenda(request):
                 waktu=request.POST.get('waktu'),
                 tipe_lokasi=request.POST.get('tipe_lokasi'),
                 detail_lokasi=request.POST.get('detail_lokasi'),
+                link_pertemuan=request.POST.get('link_pertemuan', ''),
                 meeting_id=request.POST.get('meeting_id', ''),
                 passcode=request.POST.get('passcode', ''),
                 file_pdf=request.FILES.get('file_pdf')
@@ -42,6 +43,7 @@ def api_simpan_agenda(request):
                     "waktu": agenda_baru.waktu,
                     "tipe_lokasi": agenda_baru.tipe_lokasi,
                     "detail_lokasi": agenda_baru.detail_lokasi,
+                    "link_pertemuan": agenda_baru.link_pertemuan,
                     "meeting_id": agenda_baru.meeting_id,
                     "passcode": agenda_baru.passcode,
                     "file_pdf": agenda_baru.file_pdf.url if agenda_baru.file_pdf else None
@@ -69,11 +71,17 @@ def api_edit_agenda(request, id):
     if request.method == 'POST':
         try:
             agenda = get_object_or_404(Agenda, id=id)
+            
+            # Memperbarui semua field yang ada
             agenda.perihal = request.POST.get('perihal', agenda.perihal)
             agenda.tanggal_acara = request.POST.get('tanggal_acara', agenda.tanggal_acara)
             agenda.waktu = request.POST.get('waktu', agenda.waktu)
             agenda.tipe_lokasi = request.POST.get('tipe_lokasi', agenda.tipe_lokasi)
             agenda.detail_lokasi = request.POST.get('detail_lokasi', agenda.detail_lokasi)
+            
+            # Menangkap link_pertemuan saat proses edit
+            agenda.link_pertemuan = request.POST.get('link_pertemuan', agenda.link_pertemuan) 
+            
             agenda.meeting_id = request.POST.get('meeting_id', agenda.meeting_id)
             agenda.passcode = request.POST.get('passcode', agenda.passcode)
             

@@ -32,28 +32,49 @@
             </div>
             
             <!-- Tipe Lokasi & Detail Lokasi Dinamis -->
+            <!-- BARIS 1: METODE PELAKSANAAN & DINAMIS (LOKASI ATAU LINK) -->
             <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
                 <div class="md:col-span-5">
                     <label class="block text-xs font-semibold text-gray-600 mb-2.5">Metode Pelaksanaan</label>
                     <select x-model="editData.tipe_lokasi" class="w-full text-sm px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-brand-500 focus:border-brand-500 shadow-sm outline-none transition-all bg-white">
                         <option value="Offline">Offline</option>
                         <option value="Online">Online</option>
+                        <option value="Hybrid">Hybrid</option>
                     </select>
                 </div>
                 
                 <div class="md:col-span-7">
-                    <label class="block text-xs font-semibold text-gray-600 mb-2.5" x-text="editData.tipe_lokasi === 'Online' ? 'Tautan (Link) Pertemuan' : 'Detail Tempat / Lokasi'"></label>
-                    <input type="text" x-model="editData.detail_lokasi" :placeholder="editData.tipe_lokasi === 'Online' ? 'Contoh: https://zoom.us/j/1234...' : 'Contoh: Ruang Rapat Lt. 4'" class="w-full text-sm px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-brand-500 focus:border-brand-500 shadow-sm outline-none transition-all">
+                    <!-- Tampil di sebelah select HANYA jika Offline atau Hybrid -->
+                    <div x-show="editData.tipe_lokasi === 'Offline' || editData.tipe_lokasi === 'Hybrid'">
+                        <label class="block text-xs font-semibold text-gray-600 mb-2.5">Detail Tempat / Lokasi Fisik</label>
+                        <input type="text" x-model="editData.detail_lokasi" placeholder="Contoh: Ruang Rapat Gedung G UMKT" class="w-full text-sm px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-brand-500 focus:border-brand-500 shadow-sm outline-none transition-all">
+                    </div>
+
+                    <!-- Tampil di sebelah select HANYA jika Online (Tukar posisi dengan Detail Tempat) -->
+                    <div x-show="editData.tipe_lokasi === 'Online'" style="display: none;">
+                        <label class="block text-xs font-semibold text-gray-600 mb-2.5">Tautan (Link) Pertemuan</label>
+                        <input type="text" x-model="editData.link_pertemuan" placeholder="Contoh: https://zoom.us/j/1234..." class="w-full text-sm px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-brand-500 focus:border-brand-500 shadow-sm outline-none transition-all">
+                    </div>
                 </div>
             </div>
 
-            <!-- Meeting ID & Passcode -->
+            <!-- BARIS 2: TAUTAN PERTEMUAN KHUSUS HYBRID -->
+            <div x-show="editData.tipe_lokasi === 'Hybrid'" 
+                x-transition:enter="transition ease-out duration-300"
+                x-transition:enter-start="opacity-0 -translate-y-2"
+                x-transition:enter-end="opacity-100 translate-y-0"
+                style="display: none;">
+                <label class="block text-xs font-semibold text-gray-600 mb-2.5">Tautan (Link) Pertemuan</label>
+                <input type="text" x-model="editData.link_pertemuan" placeholder="Contoh: https://zoom.us/j/1234..." class="w-full text-sm px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-brand-500 focus:border-brand-500 shadow-sm outline-none transition-all">
+            </div>
+
+            <!-- BARIS 3: MEETING ID & PASSCODE -->
             <div class="grid grid-cols-2 gap-5"
-                 x-show="editData.tipe_lokasi === 'Online'"
-                 x-transition:enter="transition ease-out duration-300"
-                 x-transition:enter-start="opacity-0 -translate-y-2"
-                 x-transition:enter-end="opacity-100 translate-y-0"
-                 style="display: none;">
+                x-show="editData.tipe_lokasi === 'Online' || editData.tipe_lokasi === 'Hybrid'"
+                x-transition:enter="transition ease-out duration-300"
+                x-transition:enter-start="opacity-0 -translate-y-2"
+                x-transition:enter-end="opacity-100 translate-y-0"
+                style="display: none;">
                 <div>
                     <label class="block text-xs font-semibold text-gray-600 mb-2.5">Meeting ID <span class="text-[10px] font-normal text-gray-400">(Opsional)</span></label>
                     <input type="text" x-model="editData.meeting_id" placeholder="Contoh: 812 3456 7890" class="w-full text-sm px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-brand-500 focus:border-brand-500 shadow-sm outline-none transition-all">

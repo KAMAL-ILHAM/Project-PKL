@@ -5,6 +5,7 @@ class Agenda(models.Model):
     TIPE_LOKASI_CHOICES = [
         ('Online', 'Online / Daring'),
         ('Offline', 'Offline / Luring'),
+        ('Hybrid', 'Hybrid (Offline & Online)'),
     ]
 
     perihal = models.CharField(max_length=255, verbose_name="Perihal / Judul Agenda")
@@ -16,7 +17,8 @@ class Agenda(models.Model):
     is_luar_samarinda = models.BooleanField(default=False, verbose_name="Di Luar Samarinda (Trigger H-3)")
     
     # Bisa berisi alamat lengkap gedung atau Link Zoom
-    detail_lokasi = models.TextField(verbose_name="Detail Lokasi / Link Meeting")
+    detail_lokasi = models.TextField(verbose_name="Detail Lokasi", blank=True, null=True)
+    link_pertemuan = models.TextField(verbose_name="Tautan (Link) Pertemuan", blank=True, null=True)
     
     # Null=True dan Blank=True karena jika offline, data ini akan kosong
     meeting_id = models.CharField(max_length=100, blank=True, null=True, verbose_name="Meeting ID")
