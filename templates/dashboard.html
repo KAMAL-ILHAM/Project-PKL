@@ -54,8 +54,12 @@
                     <ul class="flex flex-col h-full" style="gap: 16px; overflow-y: auto;">
                         {% for agenda in agendas|slice:":3" %}
                             <li class="flex items-start p-4 rounded-xl border border-gray-100 bg-gray-50/50 hover:bg-white hover:shadow-sm transition-all group gap-4">
+                                
+                                <!-- 1. Indikator Warna Berdasarkan Tipe Lokasi -->
                                 {% if agenda.tipe_lokasi == 'Online' %}
                                     <div class="mt-1 w-3 h-3 rounded-full bg-blue-500 shadow-[0_0_0_4px_rgba(59,130,246,0.1)] shrink-0 group-hover:scale-110 transition-transform"></div>
+                                {% elif agenda.tipe_lokasi == 'Hybrid' %}
+                                    <div class="mt-1 w-3 h-3 rounded-full bg-red-500 shadow-[0_0_0_4px_rgba(239,68,68,0.1)] shrink-0 group-hover:scale-110 transition-transform"></div>
                                 {% else %}
                                     <div class="mt-1 w-3 h-3 rounded-full bg-brand-500 shadow-[0_0_0_4px_rgba(16,185,129,0.1)] shrink-0 group-hover:scale-110 transition-transform"></div>
                                 {% endif %}
@@ -64,22 +68,37 @@
                                     <p class="font-bold text-gray-900 whitespace-normal leading-snug">{{ agenda.perihal }}</p>
                                     
                                     <div class="flex flex-col mt-2 gap-2 text-sm text-gray-500">
+                                        <!-- Waktu (Selalu Tampil) -->
                                         <div class="flex items-center gap-1.5">
                                             <i data-lucide="clock" class="w-4 h-4 shrink-0"></i> 
                                             <span>{{ agenda.waktu }}</span>
                                         </div>
                                         
-                                        {% if agenda.tipe_lokasi == 'Online' %}
+                                        <!-- 2. Detail Lokasi Fisik (Hanya Tampil di Offline & Hybrid) -->
+                                        {% if agenda.tipe_lokasi == 'Offline' or agenda.tipe_lokasi == 'Hybrid' %}
                                             <div class="flex items-start gap-1.5">
-                                                <i data-lucide="video" class="w-4 h-4 text-blue-500 mt-0.5 shrink-0"></i>
-                                                <span class="whitespace-normal break-words text-gray-600">{{ agenda.detail_lokasi }}</span>
+                                                <i data-lucide="map-pin" class="w-4 h-4 mt-0.5 shrink-0 {% if agenda.is_luar_samarinda %}text-red-400{% else %}text-gray-400{% endif %}"></i>
+                                                <span class="whitespace-normal text-gray-600">{{ agenda.detail_lokasi }}</span>
+                                            </div>
+                                        {% endif %}
+
+                                        <!-- 3. Tautan Virtual & Zoom Info (Hanya Tampil di Online & Hybrid) -->
+                                        {% if agenda.tipe_lokasi == 'Online' or agenda.tipe_lokasi == 'Hybrid' %}
+                                            
+                                            <!-- Tautan (Dengan fallback ke detail_lokasi untuk data lama) -->
+                                            <div class="flex items-start gap-1.5">
+                                                <i data-lucide="link" class="w-4 h-4 text-blue-500 mt-0.5 shrink-0"></i>
+                                                <a href="{{ agenda.link_pertemuan|default:agenda.detail_lokasi }}" target="_blank" class="whitespace-normal break-words text-blue-600 hover:underline">
+                                                    {{ agenda.link_pertemuan|default:agenda.detail_lokasi }}
+                                                </a>
                                             </div>
                                             
+                                            <!-- Meeting ID & Passcode -->
                                             {% if agenda.meeting_id or agenda.passcode %}
-                                            <div class="flex flex-wrap items-center gap-3 mt-0.5">
+                                            <div class="flex flex-wrap items-center gap-3 mt-1 pt-1 border-t border-gray-200/60">
                                                 {% if agenda.meeting_id %}
                                                 <div class="flex items-center gap-1.5 bg-blue-50/50 border border-blue-100 text-blue-700 px-2.5 py-1 rounded-md text-xs font-semibold">
-                                                    <i data-lucide="monitor-play" class="w-3.5 h-3.5"></i>
+                                                    <i data-lucide="video" class="w-3.5 h-3.5"></i>
                                                     <span>ID: {{ agenda.meeting_id }}</span>
                                                 </div>
                                                 {% endif %}
@@ -91,11 +110,7 @@
                                                 {% endif %}
                                             </div>
                                             {% endif %}
-                                        {% else %}
-                                            <div class="flex items-start gap-1.5">
-                                                <i data-lucide="map-pin" class="w-4 h-4 mt-0.5 shrink-0 {% if agenda.is_luar_samarinda %}text-red-400{% else %}text-brand-500{% endif %}"></i>
-                                                <span class="whitespace-normal text-gray-600">{{ agenda.detail_lokasi }}</span>
-                                            </div>
+                                            
                                         {% endif %}
                                     </div>
                                 </div>

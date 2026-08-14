@@ -117,11 +117,24 @@ document.addEventListener('alpine:init', () => {
         
         getEventsForDateObj(dateObj) {
             if(!dateObj) return [];
-            return this.events.filter(e => {
+            
+            // 1. Filter agenda berdasarkan tanggal
+            let filteredEvents = this.events.filter(e => {
                 if (!e.tanggal_obj) return false;
                 return dateObj.getFullYear() === e.tanggal_obj.getFullYear() &&
                        dateObj.getMonth() === e.tanggal_obj.getMonth() &&
                        dateObj.getDate() === e.tanggal_obj.getDate();
+            });
+
+            // 2. Urutkan secara kronologis (dari pagi ke sore)
+            return filteredEvents.sort((a, b) => {
+                let matchA = a.waktu.match(/\d{1,2}[:.]\d{2}/);
+                let matchB = b.waktu.match(/\d{1,2}[:.]\d{2}/);
+                
+                let nilaiA = matchA ? parseInt(matchA[0].replace(/[:.]/g, '')) : 9999;
+                let nilaiB = matchB ? parseInt(matchB[0].replace(/[:.]/g, '')) : 9999;
+                
+                return nilaiA - nilaiB;
             });
         },
 
@@ -143,11 +156,21 @@ document.addEventListener('alpine:init', () => {
             let text = `${this.formatDateRange(event)}\n`;
             text += `* Perihal: ${event.perihal}\n`;
             text += `* Waktu: ${event.waktu}\n`;
-            text += `* Tempat: ${event.detail_lokasi}`;
             
+            // Penyesuaian informasi Salin (Copy) untuk mode Hybrid, Online, Offline
             if (event.tipe_lokasi === 'Online') {
+                text += `* Metode: Online / Daring\n`;
+                text += `* Tautan: ${event.link_pertemuan || event.detail_lokasi}`;
                 if (event.meeting_id) text += `\n* ID Rapat: ${event.meeting_id}`;
                 if (event.passcode) text += `\n* Passcode: ${event.passcode}`;
+            } else if (event.tipe_lokasi === 'Hybrid') {
+                text += `* Metode: Hybrid (Offline & Online)\n`;
+                text += `* Tempat: ${event.detail_lokasi}\n`;
+                text += `* Tautan: ${event.link_pertemuan || '-'}`;
+                if (event.meeting_id) text += `\n* ID Rapat: ${event.meeting_id}`;
+                if (event.passcode) text += `\n* Passcode: ${event.passcode}`;
+            } else {
+                text += `* Tempat: ${event.detail_lokasi}`;
             }
             
             navigator.clipboard.writeText(text).then(() => {
@@ -245,6 +268,7 @@ document.addEventListener('alpine:init', () => {
                 waktu: event.waktu,
                 tipe_lokasi: event.tipe_lokasi,
                 detail_lokasi: event.detail_lokasi,
+                link_pertemuan: event.link_pertemuan || '', // Data tautan masuk ke state edit
                 meeting_id: event.meeting_id || '',
                 passcode: event.passcode || ''
             };
@@ -258,6 +282,7 @@ document.addEventListener('alpine:init', () => {
             formData.append('waktu', this.editData.waktu);
             formData.append('tipe_lokasi', this.editData.tipe_lokasi);
             formData.append('detail_lokasi', this.editData.detail_lokasi);
+            formData.append('link_pertemuan', this.editData.link_pertemuan); // Dikirim ke API
             formData.append('meeting_id', this.editData.meeting_id);
             formData.append('passcode', this.editData.passcode);
 
@@ -278,6 +303,7 @@ document.addEventListener('alpine:init', () => {
                         this.events[index].waktu = this.editData.waktu;
                         this.events[index].tipe_lokasi = this.editData.tipe_lokasi;
                         this.events[index].detail_lokasi = this.editData.detail_lokasi;
+                        this.events[index].link_pertemuan = this.editData.link_pertemuan; // Update memori lokal
                         this.events[index].meeting_id = this.editData.meeting_id;
                         this.events[index].passcode = this.editData.passcode;
                         

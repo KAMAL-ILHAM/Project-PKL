@@ -76,12 +76,16 @@
 
                     <template x-for="event in getEventsForDate(selectedDate)" :key="event.id">
                         <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm relative pl-7 hover:shadow-md transition-shadow">
-                            <span class="absolute left-3 top-6 w-2 h-2 rounded-full" :class="event.tipe_lokasi === 'Online' ? 'bg-blue-500' : 'bg-brand-500'"></span>
+                            
+                            <!-- 1. INDIKATOR WARNA (Biru: Online, Merah: Hybrid, Hijau/Brand: Offline) -->
+                            <span class="absolute left-3 top-6 w-2 h-2 rounded-full" 
+                                :class="event.tipe_lokasi === 'Online' ? 'bg-blue-500' : (event.tipe_lokasi === 'Hybrid' ? 'bg-red-500' : 'bg-brand-500')"></span>
                             
                             <div class="flex justify-between items-start mb-3">
                                 <h4 class="font-bold text-gray-900 leading-snug pr-4 text-sm" x-text="event.perihal"></h4>
                                 
                                 <div class="flex gap-2 shrink-0 mt-0.5">
+                                    <!-- Tombol Salin -->
                                     <button @click="copyAgenda(event)" 
                                             :class="copiedId === event.id ? 'bg-green-100 text-green-700 border-green-200' : 'bg-gray-50 hover:bg-gray-100 text-gray-600 border-gray-200'"
                                             class="text-[10px] font-bold border rounded-lg px-2 py-1.5 flex items-center transition-colors w-28 justify-center">
@@ -109,6 +113,7 @@
                             </div>
                             
                             <div class="space-y-2 mt-3 bg-gray-50/70 p-4 rounded-xl border border-gray-100">
+                                <!-- WAKTU PELAKSANAAN -->
                                 <div class="flex items-start text-xs text-gray-600">
                                     <i data-lucide="calendar" class="w-3.5 h-3.5 mr-2 mt-0.5 text-gray-400 shrink-0"></i>
                                     <span class="leading-relaxed" x-text="formatDateRange(event)"></span>
@@ -117,27 +122,47 @@
                                     <i data-lucide="clock" class="w-3.5 h-3.5 mr-2 mt-0.5 text-gray-400 shrink-0"></i>
                                     <span class="leading-relaxed" x-text="event.waktu"></span>
                                 </div>
-                                <div class="flex items-start text-xs text-gray-600">
-                                    <i data-lucide="map-pin" class="w-3.5 h-3.5 mr-2 mt-0.5 text-gray-400 shrink-0"></i>
-                                    <span class="leading-relaxed" x-text="event.detail_lokasi"></span>
-                                </div>
                                 
-                                <template x-if="event.tipe_lokasi === 'Online' && (event.meeting_id || event.passcode)">
-                                    <div class="pt-3 mt-3 border-t border-gray-200 space-y-2">
-                                        <template x-if="event.meeting_id">
-                                            <div class="flex items-center text-xs text-gray-600">
-                                                <i data-lucide="video" class="w-3.5 h-3.5 mr-2 text-blue-500 shrink-0"></i>
-                                                <span>ID Rapat: <strong class="text-gray-900" x-text="event.meeting_id"></strong></span>
+                                <!-- 2. LOKASI FISIK (Hanya Offline & Hybrid) -->
+                                <template x-if="event.tipe_lokasi === 'Offline' || event.tipe_lokasi === 'Hybrid'">
+                                    <div class="flex items-start text-xs text-gray-600">
+                                        <i data-lucide="map-pin" class="w-3.5 h-3.5 mr-2 mt-0.5 text-brand-500 shrink-0"></i>
+                                        <span class="leading-relaxed break-words" x-text="event.detail_lokasi"></span>
+                                    </div>
+                                </template>
+
+                                <!-- 3. TAUTAN & ZOOM INFO (Hanya Online & Hybrid) -->
+                                <template x-if="event.tipe_lokasi === 'Online' || event.tipe_lokasi === 'Hybrid'">
+                                    <div class="space-y-2">
+                                        
+                                        <!-- Tautan Pertemuan (Fallback ke detail_lokasi khusus untuk data Online lama agar link tidak hilang) -->
+                                        <template x-if="event.link_pertemuan || (event.tipe_lokasi === 'Online' && event.detail_lokasi)">
+                                            <div class="flex items-start text-xs text-gray-600">
+                                                <i data-lucide="link" class="w-3.5 h-3.5 mr-2 mt-0.5 text-blue-500 shrink-0"></i>
+                                                <a :href="event.link_pertemuan || event.detail_lokasi" target="_blank" class="leading-relaxed break-words text-blue-600 hover:underline" x-text="event.link_pertemuan || event.detail_lokasi"></a>
                                             </div>
                                         </template>
-                                        <template x-if="event.passcode">
-                                            <div class="flex items-center text-xs text-gray-600">
-                                                <i data-lucide="key" class="w-3.5 h-3.5 mr-2 text-blue-500 shrink-0"></i>
-                                                <span>Passcode: <strong class="text-gray-900" x-text="event.passcode"></strong></span>
+                                        
+                                        <!-- Meeting ID & Passcode -->
+                                        <template x-if="event.meeting_id || event.passcode">
+                                            <div class="pt-2 mt-2 border-t border-gray-200 space-y-2">
+                                                <template x-if="event.meeting_id">
+                                                    <div class="flex items-center text-xs text-gray-600">
+                                                        <i data-lucide="video" class="w-3.5 h-3.5 mr-2 text-blue-500 shrink-0"></i>
+                                                        <span>ID Rapat: <strong class="text-gray-900" x-text="event.meeting_id"></strong></span>
+                                                    </div>
+                                                </template>
+                                                <template x-if="event.passcode">
+                                                    <div class="flex items-center text-xs text-gray-600">
+                                                        <i data-lucide="key" class="w-3.5 h-3.5 mr-2 text-blue-500 shrink-0"></i>
+                                                        <span>Passcode: <strong class="text-gray-900" x-text="event.passcode"></strong></span>
+                                                    </div>
+                                                </template>
                                             </div>
                                         </template>
                                     </div>
                                 </template>
+                                
                             </div>
                         </div>
                     </template>
@@ -228,5 +253,4 @@
 </div>
 
 <!-- Memanggil file JavaScript Eksternal -->
-<script src="{% static 'js/calendar.js' %}"></script>
 {% endblock %}
