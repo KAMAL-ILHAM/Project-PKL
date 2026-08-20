@@ -15,6 +15,9 @@ def api_ekstrak_pdf(request):
         if "error" in hasil_ai:
             return JsonResponse({"status": "error", "message": hasil_ai["error"]}, status=400)
         return JsonResponse({"status": "success", "data": hasil_ai})
+    
+    # TAMBAHKAN BARIS INI: Untuk menangani jika nama file bukan 'file_pdf'
+    return JsonResponse({"status": "error", "message": "File PDF tidak ditemukan atau format salah"}, status=400)
 
 @csrf_exempt
 def api_simpan_agenda(request):

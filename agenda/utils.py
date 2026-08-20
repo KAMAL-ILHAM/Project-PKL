@@ -51,6 +51,13 @@ def ekstrak_data_dari_pdf(file_pdf):
         return {"error": "Dokumen benar-benar kosong atau gambar tidak terbaca sama sekali."}
 
     # ========================================================
+    # PEMBATAS DOSIS TEKS (MENCEGAH ERROR LIMIT 8000 TPM)
+    # ========================================================
+    # Memotong teks hanya mengambil maksimal 15.000 karakter pertama.
+    # Ini menjamin jumlah token aman untuk Groq API versi gratis.
+    teks_dokumen = teks_dokumen[:8000]
+
+    # ========================================================
     # 3. KIRIM KE GROQ AI
     # ========================================================
     api_key = os.environ.get("GROQ_API_KEY")
@@ -198,7 +205,7 @@ def ekstrak_data_dari_pdf(file_pdf):
                 {"role": "system", "content": prompt_sistem},
                 {"role": "user", "content": f"Teks Surat:\n{teks_dokumen}"}
             ],
-            model="llama-3.1-8b-instant", 
+            model="openai/gpt-oss-20b", 
             response_format={"type": "json_object"}, 
             temperature=0.1, # Biarkan 0.1 agar AI tetap faktual dan tidak berhalusinasi
         )
@@ -208,10 +215,3 @@ def ekstrak_data_dari_pdf(file_pdf):
 
     except Exception as e:
         return {"error": f"Gagal memproses data dengan AI: {str(e)}"}
-
-
-#saya mau jika di undangan perihal dan hal nya sudah jelas maka langung saja ambil perihal / atau halnya aja langsung, kecuali hal/perihal nya hanya "undangan" maka baru berlaku yaitu membaca agenda jika ada
-
-#Pembahasan Implementasi Program Jaminan Sosial Ketenagakerjaan Bagi Penerima Bantuan Jospol Insentif Guru, Ustadz/Ustadzah, Insentif Marbot, dan Penjaga Rumah Ibadah Non Muslim di Provinsi Kalimantan Timur serta Pembahasan Mekanisme Kerjasama dan Dukungan Para Pemangku Kepentingan Dalam Pelaksanaan Perlindungan Jaminan Sosial Ketenagakerjaan Bagi Penerima Bantuan Dimaksud
-
-#menurut saya ini masih terlalu panjang, saya mau perihal ini lebih pendek tapi tidak ada informasi yang hilang karena ini 2 agenda dalam 1 rapat
