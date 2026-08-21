@@ -1,217 +1,143 @@
-import os
-import json
 import io
+import re
 import pdfplumber
-from groq import Groq
-from dotenv import load_dotenv
 
 import pytesseract
 from pdf2image import convert_from_bytes
 from PIL import Image
 
-# Memuat variabel environment dari file .env
-load_dotenv()
-
 def ekstrak_data_dari_pdf(file_pdf):
     teks_dokumen = ""
     pdf_bytes = file_pdf.read()
     
-    # 1. SIAPKAN GAMBAR DARI PDF (Untuk jaga-jaga jika ada halaman scan)
     try:
         images = convert_from_bytes(
             pdf_bytes,
+            dpi=300,
+            first_page=1,
+            last_page=2,
             poppler_path=r'C:\Users\Kamal\kuliah umkt\PKL\DOCMAN\poppler-26.02.0\Library\bin'
         )
     except Exception as e:
         return {"error": f"Gagal memuat Poppler: {str(e)}"}
 
-    # 2. BACA DOKUMEN HALAMAN PER HALAMAN (HYBRID)
     try:
         with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
-            for i, page in enumerate(pdf.pages):
+            for i, page in enumerate(pdf.pages[:2]): 
                 extracted = page.extract_text()
                 
-                # Jika halaman ini punya teks digital (lebih dari 20 karakter)
                 if extracted and len(extracted.strip()) > 20:
                     teks_dokumen += extracted + "\n"
                 else:
-                    # Jika halamannya kosong/gambar, jalankan OCR KHUSUS halaman ini
                     if i < len(images):
-                        # Membaca gambar menggunakan bahasa Indonesia
                         teks_dokumen += pytesseract.image_to_string(images[i], lang='ind') + "\n"
     except Exception as e:
         return {"error": f"Gagal membaca teks PDF: {str(e)}"}
 
-    # ========================================================
-    # RESET POINTER FILE (SANGAT PENTING UNTUK DJANGO)
-    # ========================================================
     file_pdf.seek(0)
     
     if not teks_dokumen.strip():
         return {"error": "Dokumen benar-benar kosong atau gambar tidak terbaca sama sekali."}
 
-    # ========================================================
-    # PEMBATAS DOSIS TEKS (MENCEGAH ERROR LIMIT 8000 TPM)
-    # ========================================================
-    # Memotong teks hanya mengambil maksimal 15.000 karakter pertama.
-    # Ini menjamin jumlah token aman untuk Groq API versi gratis.
-    teks_dokumen = teks_dokumen[:8000]
+    teks_dokumen = teks_dokumen.replace(';', ':').replace('|', ':').replace('! ', ': ')
 
-    # ========================================================
-    # 3. KIRIM KE GROQ AI
-    # ========================================================
-    api_key = os.environ.get("GROQ_API_KEY")
-    if not api_key:
-        return {"error": "API Key Groq tidak ditemukan di konfigurasi sistem."}
-        
-    client = Groq(api_key=api_key)
-    
-    prompt_sistem = """
-        Anda adalah asisten administrasi profesional yang bertugas mengekstrak informasi dari surat undangan ke dalam format JSON.
+    data_hasil = {
+        "perihal": "",
+        "tanggal_acara": "",
+        "waktu": "",
+        "tipe_lokasi": "Offline", 
+        "detail_lokasi": "",
+        "link_pertemuan": "",
+        "meeting_id": "",
+        "passcode": ""
+    }
 
-        ========================
-        ATURAN WAJIB (TIDAK BOLEH DILANGGAR)
-        ========================
+    perihal_match = re.search(r'(?im)^[^\w]*(?:Hal|Perihal)\s*[:\.]?\s*(.*?)(?=\n[^\w]*[A-Z][a-z]*\s*:|\n[^\w]*Yth|\n[^\w]*Kepada|\n\s*\n|\Z)', teks_dokumen, re.DOTALL)
+    if perihal_match:
+        perihal_bersih = perihal_match.group(1).replace('\n', ' ')
+        data_hasil["perihal"] = re.sub(r'\s+', ' ', perihal_bersih).strip()
 
-        Untuk menentukan nilai "perihal", ikuti urutan berikut dan JANGAN melompati langkah.
+    waktu_match = re.search(r'(?im)^[^\w]*(?:Waktu|Pukul|Jam)\s*[:\.]?\s*([^\n]+)', teks_dokumen)
+    if waktu_match:
+        data_hasil["waktu"] = waktu_match.group(1).strip()
 
-        LANGKAH 1
-        Cari bagian "Hal:" atau "Perihal:" pada kepala surat.
-
-        LANGKAH 2
-        Apakah ditemukan?
-
-        - YA → lanjut ke Langkah 3.
-        - TIDAK → lanjut ke Langkah 5.
-
-        LANGKAH 3
-        Apakah isi Hal/Perihal hanya berupa kata umum berikut?
-
-        - Undangan
-        - Rapat
-        - Pemberitahuan
-        - Audiensi
-        - Biasa
-
-        atau kurang dari 2 kata dan tidak menjelaskan substansi kegiatan.
-
-        - YA → lanjut ke Langkah 5.
-        - TIDAK → LANGSUNG gunakan teks tersebut sebagai nilai "perihal".
-
-        BERHENTI.
-
-        JANGAN membaca agenda.
-        JANGAN membuat ringkasan baru.
-        JANGAN mengubah susunan kalimat.
-        JANGAN mengganti kata.
-        JANGAN menambahkan informasi apa pun.
-
-        Salin isi Hal/Perihal apa adanya.
-
-        LANGKAH 5
-
-        Hanya jika Hal/Perihal tidak ditemukan atau termasuk pengecualian di atas, barulah membaca agenda dan membuat ringkasan sesuai aturan.
-        ========================
-        ATURAN MERANGKUM AGENDA
-        ========================
-
-        Perihal HARUS mengikuti prinsip surat dinas:
-
-        - Ringkas tetapi tetap lengkap.
-        - Maksimal sekitar 15–25 kata.
-        - Jangan menyalin seluruh isi agenda.
-        - Jangan mengulang frasa yang sama.
-        - Hilangkan kalimat penjelas yang berulang.
-        - Gabungkan agenda yang memiliki objek sama.
-        - Pertahankan hanya inti pembahasan.
-        - Gunakan bahasa formal.
-
-        Jika terdapat beberapa agenda:
-
-        ✓ Cari kata kunci utama dari masing-masing agenda.
-        ✓ Gabungkan menjadi satu kalimat alami.
-        ✓ Hilangkan pengulangan.
-
-        Contoh:
-
-        Agenda 1:
-        Pembahasan Implementasi Program Jaminan Sosial Ketenagakerjaan Bagi Penerima Bantuan Jospol Insentif Guru, Ustadz/Ustadzah, Insentif Marbot, dan Penjaga Rumah Ibadah Non Muslim di Provinsi Kalimantan Timur.
-
-        Agenda 2:
-        Pembahasan Mekanisme Kerjasama dan Dukungan Para Pemangku Kepentingan Dalam Pelaksanaan Perlindungan Jaminan Sosial Ketenagakerjaan Bagi Penerima Bantuan Dimaksud.
-
-        HASIL YANG BENAR:
-
-        "Pembahasan Implementasi Program dan Mekanisme Kerja Sama Perlindungan Jaminan Sosial Ketenagakerjaan Bagi Penerima Bantuan Jospol di Provinsi Kalimantan Timur"
-
-        BUKAN:
-
-        "Pembahasan Implementasi Program Jaminan Sosial Ketenagakerjaan Bagi Penerima Bantuan Jospol Insentif Guru, Ustadz/Ustadzah, Insentif Marbot, dan Penjaga Rumah Ibadah Non Muslim di Provinsi Kalimantan Timur serta Pembahasan Mekanisme Kerjasama dan Dukungan Para Pemangku Kepentingan Dalam Pelaksanaan Perlindungan Jaminan Sosial Ketenagakerjaan Bagi Penerima Bantuan Dimaksud"
-
-        ========================
-        ATURAN PENYEDERHANAAN
-        ========================
-
-        Saat membuat perihal:
-
-        - Hapus rincian sasaran jika sudah diwakili istilah yang lebih umum.
-
-        Contoh:
-
-        "Guru, Ustadz/Ustadzah, Marbot, Penjaga Rumah Ibadah Non Muslim"
-
-        → cukup menjadi
-
-        "Penerima Bantuan Jospol"
-
-        Jika beberapa agenda membahas objek yang sama, sebut objek tersebut SATU KALI saja.
-
-        Contoh:
-
-        "Program Jaminan Sosial Ketenagakerjaan"
-        +
-        "Perlindungan Jaminan Sosial Ketenagakerjaan"
-
-        → cukup menjadi
-
-        "Program dan Perlindungan Jaminan Sosial Ketenagakerjaan"
-
-        Gunakan kata penghubung yang alami seperti:
-        - dan
-        - serta
-        - dalam
-
-        Jangan menggunakan tanda titik koma, penomoran, atau menyalin seluruh agenda.
-
-        ========================
-        FORMAT OUTPUT
-        ========================
-
-        Balas HANYA JSON valid berikut:
-
-        {
-            "perihal": "",
-            "tanggal_acara": "YYYY-MM-DD",
-            "waktu": "",
-            "tipe_lokasi": "",
-            "detail_lokasi": ""
+    tanggal_match = re.search(r'(?im)^[^\w]*(?:Hari[\s/,&]*Tanggal|Tanggal)\s*[:\.]?\s*([^\n]+)', teks_dokumen)
+    if tanggal_match:
+        tanggal_mentah = tanggal_match.group(1).strip()
+        bulan_map = {
+            'januari': '01', 'jan': '01', 'februari': '02', 'feb': '02',
+            'maret': '03', 'mar': '03', 'april': '04', 'apr': '04',
+            'mei': '05', 'juni': '06', 'jun': '06', 'juli': '07', 'jul': '07',
+            'agustus': '08', 'agu': '08', 'aguslus': '08', 'september': '09', 'sep': '09',
+            'oktober': '10', 'okt': '10', 'november': '11', 'nov': '11',
+            'desember': '12', 'des': '12'
         }
+        match_tgl = re.search(r'(\d{1,2})[\s\-]+([a-zA-Z]+)[\s\-]+(\d{4})', tanggal_mentah)
+        if match_tgl:
+            tgl = match_tgl.group(1).zfill(2)
+            bln_teks = match_tgl.group(2).lower()
+            thn = match_tgl.group(3)
+            bln = bulan_map.get(bln_teks, '01')
+            data_hasil["tanggal_acara"] = f"{thn}-{bln}-{tgl}"
 
-        Jika suatu informasi tidak ditemukan, isi dengan string kosong "".
-        """
-    try:
-        chat_completion = client.chat.completions.create(
-            messages=[
-                {"role": "system", "content": prompt_sistem},
-                {"role": "user", "content": f"Teks Surat:\n{teks_dokumen}"}
-            ],
-            model="openai/gpt-oss-20b", 
-            response_format={"type": "json_object"}, 
-            temperature=0.1, # Biarkan 0.1 agar AI tetap faktual dan tidak berhalusinasi
-        )
+    tempat_match = re.search(r'(?im)^[^\w]*(?:Tempat|Lokasi)\s*[:\.]?\s*(.*?)(?=\n[^\w]*[A-Z][a-z]*\s*:|\n[^\w]*Meeting|\n[^\w]*Acara|\n[^\w]*Catatan|\n[^\w]*Demikian|\n\s*\n|\Z)', teks_dokumen, re.DOTALL)
+    if tempat_match:
+        tempat_bersih = tempat_match.group(1).replace('\n', ' ')
+        data_hasil["detail_lokasi"] = re.sub(r'\s+', ' ', tempat_bersih).strip()
+
+    meeting_id_match = re.search(r'(?im)(?:Meeting\s*ID|ID\s*Rapat|Zoom\s*ID)\s*[:\.]?\s*([0-9\s\-]+)', teks_dokumen)
+    if meeting_id_match:
+        data_hasil["meeting_id"] = meeting_id_match.group(1).strip()
+
+    passcode_match = re.search(r'(?im)(?:Passcode|Password|Sandi)\s*[:\.]?\s*([a-zA-Z0-9\!\@\#\$\%\^\&\*]+)', teks_dokumen)
+    if passcode_match:
+        data_hasil["passcode"] = passcode_match.group(1).strip()
+
+    link_match = re.search(r'(?im)(?:Link|Tautan)\s*(?:Zoom|Meeting|Virtual)?\s*[:\.]?\s*([^\n\s]+)', teks_dokumen)
+    url_match = re.search(r'(https?://[^\s]+)', teks_dokumen)
+    if link_match:
+        data_hasil["link_pertemuan"] = link_match.group(1).strip()
+    elif url_match:
+        data_hasil["link_pertemuan"] = url_match.group(1).strip()
+
+    punya_kredensial_virtual = bool(data_hasil["meeting_id"] or data_hasil["passcode"] or data_hasil["link_pertemuan"])
+    teks_keseluruhan = teks_dokumen.lower()
+    indikasi_virtual = punya_kredensial_virtual or ("zoom meeting" in teks_keseluruhan) or ("daring" in teks_keseluruhan)
+
+    tempat_text = data_hasil["detail_lokasi"].lower()
+    
+    kata_kunci_fisik = ["ruang", "gedung", "hotel", "lantai", "lt", "kampus", "aula", "kantor", "jalan", "jl" "Pendopo", "balai", "sekretariat",]
+    
+    kata_kunci_online = [
+        "id rapat", "id", "password", "zoom meeting id", "meeting id", 
+        "passcode", "zoom", "daring", "online", "virtual", 
+        "tempat masing-masing", "kediaman masing-masing", "hybrid", 
+        "link pertemuan", "tautan", "link zoom", "link meeting"
+    ]
+    
+    punya_lokasi_fisik = False
+    
+    if tempat_text:
+        mengandung_fisik = any(k in tempat_text for k in kata_kunci_fisik)
+        mengandung_online = any(k in tempat_text for k in kata_kunci_online)
         
-        hasil_json = chat_completion.choices[0].message.content
-        return json.loads(hasil_json)
+        if mengandung_fisik:
+            punya_lokasi_fisik = True
+        elif not mengandung_online and len(tempat_text) > 5:
+            punya_lokasi_fisik = True
 
-    except Exception as e:
-        return {"error": f"Gagal memproses data dengan AI: {str(e)}"}
+    if indikasi_virtual and punya_lokasi_fisik:
+        data_hasil["tipe_lokasi"] = "Hybrid"
+        
+    elif indikasi_virtual and not punya_lokasi_fisik:
+        data_hasil["tipe_lokasi"] = "Online"
+        
+        if any(k in tempat_text for k in kata_kunci_online):
+            data_hasil["detail_lokasi"] = ""
+            
+    elif punya_lokasi_fisik and not indikasi_virtual:
+        data_hasil["tipe_lokasi"] = "Offline"
+    else:
+        data_hasil["tipe_lokasi"] = "Offline"
+
+    return data_hasil
