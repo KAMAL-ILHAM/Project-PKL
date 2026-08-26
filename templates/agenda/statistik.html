@@ -1,0 +1,171 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Statistik Agenda | DOCMAN{% endblock %}
+{% block page_title %}STATISTIK & REKAP ({{ tahun }}){% endblock %}
+{% block page_actions %}
+    <button @click="$dispatch('buka-modal-export')" class="bg-brand-500 hover:bg-brand-600 text-white rounded-xl px-4 py-2 text-sm shadow-sm shadow-brand-500/30 flex items-center gap-1.5 transition-all transform hover:scale-105 active:scale-95">
+        <i data-lucide="file-down" class="w-4 h-4"></i>
+        <span class="font-medium pr-1">Export PDF</span>
+    </button>
+{% endblock %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<div class="h-full flex flex-col space-y-6 overflow-y-auto custom-scrollbar pr-2">
+    
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <div class="bg-gradient-to-br from-brand-500 to-brand-600 rounded-3xl p-6 text-white shadow-md flex flex-col justify-center items-center text-center">
+            <i data-lucide="folder-check" class="w-12 h-12 text-white/80 mb-4"></i>
+            <h3 class="text-lg font-medium text-white/90">Total Agenda Tahun {{ tahun }}</h3>
+            <p class="text-5xl font-extrabold mt-2">{{ total_tahunan }}</p>
+        </div>
+
+        <!-- PERUBAHAN DI SINI: Menambahkan x-data untuk mendeteksi kapan Chart.js siap -->
+        <div class="lg:col-span-2 bg-white rounded-3xl border border-gray-100 p-6 shadow-sm"
+             x-data="{
+                init() {
+                    // Polling: Mengecek setiap 50 milidetik apakah Chart.js sudah siap
+                    let checkExist = setInterval(() => {
+                        if (typeof Chart !== 'undefined') {
+                            clearInterval(checkExist);
+                            this.buatGrafik();
+                            if (window.lucide) window.lucide.createIcons();
+                        }
+                    }, 50);
+                },
+                buatGrafik() {
+                    const canvas = document.getElementById('agendaChart');
+                    if (!canvas) return;
+                    
+                    const ctx = canvas.getContext('2d');
+                    const dataBulanan = JSON.parse('{{ data_grafik|safe }}');
+                    
+                    if (window.agendaChartInstance) {
+                        window.agendaChartInstance.destroy();
+                    }
+                    
+                    window.agendaChartInstance = new Chart(ctx, {
+                        type: 'line', 
+                        data: {
+                            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
+                            datasets: [{
+                                label: 'Jumlah Agenda',
+                                data: dataBulanan,
+                                borderColor: '#10b981', 
+                                borderWidth: 3,
+                                pointBackgroundColor: '#ffffff',
+                                pointBorderColor: '#10b981',
+                                pointBorderWidth: 2,
+                                pointRadius: 4,
+                                pointHoverRadius: 6,
+                                fill: false, 
+                                tension: 0 
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { display: false }, 
+                                tooltip: {
+                                    backgroundColor: '#1f2937',
+                                    padding: 10,
+                                    cornerRadius: 8,
+                                    displayColors: false,
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: { stepSize: 10 } 
+                                },
+                                x: {
+                                    grid: { display: false } 
+                                }
+                            }
+                        }
+                    });
+                }
+             }">
+            <h3 class="text-lg font-bold text-gray-800 mb-4">Grafik Pertemuan Tahunan</h3>
+            <div class="relative h-64 w-full">
+                <canvas id="agendaChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 flex-1">
+        
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4 border-b border-gray-100 pb-4">
+            <div class="flex items-center flex-wrap gap-3">
+                <h3 class="text-lg font-bold text-gray-800">
+                    Rincian Agenda - <span class="text-brand-600">{{ nama_bulan_dipilih }} {{ tahun }}</span>
+                </h3>
+                <span class="px-3 py-1 bg-brand-50 border border-brand-200 text-brand-700 text-xs font-bold rounded-lg shadow-sm">
+                    {{ total_bulan_ini }} Rapat
+                </span>
+            </div>
+            
+            <form method="GET" action="{% url 'statistik' %}" class="flex items-center gap-3">
+                <label for="bulan" class="text-sm font-medium text-gray-600 whitespace-nowrap">Pilih Bulan:</label>
+                <select name="bulan" id="bulan" onchange="this.form.submit()" class="bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-xl focus:ring-brand-500 focus:border-brand-500 block w-full p-2.5 shadow-sm transition-all cursor-pointer">
+                    {% for num, name in daftar_bulan %}
+                        <option value="{{ num }}" {% if num == bulan_dipilih %}selected{% endif %}>{{ name }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+        
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b border-gray-200 text-sm text-gray-500">
+                        <th class="pb-3 font-semibold">Tanggal</th>
+                        <th class="pb-3 font-semibold">Perihal</th>
+                        <th class="pb-3 font-semibold">Tipe</th>
+                        <th class="pb-3 font-semibold">Detail Waktu & Tempat</th>
+                    </tr>
+                </thead>
+                <tbody class="text-sm">
+                    {% for agenda in agenda_list %}
+                    <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                        <td class="py-4 text-gray-900 font-medium w-32 whitespace-nowrap">
+                            {{ agenda.tanggal_acara|date:"d M Y" }}
+                        </td>
+                        <td class="py-4 text-gray-800 font-bold pr-4">
+                            {{ agenda.perihal }}
+                        </td>
+                        <td class="py-4 w-24">
+                            <span class="px-2.5 py-1 rounded-md text-xs font-bold
+                                {% if agenda.tipe_lokasi == 'Online' %} bg-blue-100 text-blue-700
+                                {% elif agenda.tipe_lokasi == 'Hybrid' %} bg-red-100 text-red-700
+                                {% else %} bg-brand-100 text-brand-700 {% endif %}">
+                                {{ agenda.tipe_lokasi }}
+                            </span>
+                        </td>
+                        <td class="py-4 text-gray-600">
+                            Pukul: {{ agenda.waktu }}<br>
+                            <span class="text-xs truncate block max-w-xs text-gray-400 mt-1">
+                                {% if agenda.detail_lokasi %}{{ agenda.detail_lokasi }}{% else %}Virtual{% endif %}
+                            </span>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="py-12 text-center text-gray-400">
+                            <i data-lucide="calendar-x" class="w-10 h-10 mx-auto mb-3 opacity-30"></i>
+                            <p>Tidak ada agenda rapat yang terdaftar di bulan {{ nama_bulan_dipilih }}.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% include 'components/modal_export_pdf.html' %}
+{% endblock %}
