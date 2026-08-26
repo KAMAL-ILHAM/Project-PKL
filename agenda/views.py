@@ -3,7 +3,7 @@ import json
 import re
 from django.shortcuts import render
 from django.core.serializers.json import DjangoJSONEncoder
-from datetime import date
+from datetime import date, timedelta
 from .models import Agenda, LogAktivitas
 from django.db.models import Count
 from django.db.models.functions import ExtractMonth
@@ -16,7 +16,7 @@ from reportlab.lib import colors
 
 
 def dashboard_view(request):
-    logs = LogAktivitas.objects.all()[:4]
+    logs = LogAktivitas.objects.all().order_by('-waktu_dibuat')[:15] 
     hari_ini = date.today()
     
     agendas_qs = Agenda.objects.filter(tanggal_acara=hari_ini)
@@ -33,11 +33,37 @@ def dashboard_view(request):
         
     agendas_list.sort(key=ekstrak_jam)
     
+    agenda_7_hari = []
+    nama_hari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
+    nama_bulan = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+    
+    for i in range(1, 8):
+        tgl_target = hari_ini + timedelta(days=i)
+        
+        # Membuat label yang ramah dibaca (Besok, Lusa, atau Nama Hari)
+        if i == 1:
+            label = f"Besok, {tgl_target.day} {nama_bulan[tgl_target.month]}"
+        elif i == 2:
+            label = f"Lusa, {tgl_target.day} {nama_bulan[tgl_target.month]}"
+        else:
+            label = f"{nama_hari[tgl_target.weekday()]}, {tgl_target.day} {nama_bulan[tgl_target.month]}"
+            
+        # Mengambil agenda untuk tanggal tersebut
+        agendas_target = Agenda.objects.filter(tanggal_acara=tgl_target).order_by('waktu')
+        
+        agenda_7_hari.append({
+            'id_tgl': str(tgl_target), # Contoh: '2026-08-27'
+            'label': label,
+            'agendas': agendas_target,
+            'jumlah': agendas_target.count()
+        })
+    
     context = {
         'logs': logs,
         'agendas': agendas_list,
         'total_agenda_hari_ini': total_agenda_hari_ini,
         'total_surat_tersimpan': total_surat_tersimpan,
+        'agenda_7_hari': agenda_7_hari, 
     }
     return render(request, 'dashboard.html', context)
 

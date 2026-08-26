@@ -41,7 +41,13 @@
                             <span class="absolute w-3.5 h-3.5 rounded-full bg-white border-2 border-gray-300 shadow-sm" style="left: -6.5px; top: 2px;"></span>
                             <p class="text-sm font-medium text-gray-600 leading-snug">{{ log.pesan }}</p>
                         {% endif %}
-                        <span class="text-xs font-medium text-gray-400 mt-1.5 block flex items-center gap-1.5"><i data-lucide="clock-4" class="w-3.5 h-3.5"></i> {{ log.waktu_dibuat|date:"d M Y, H:i" }} WITA</span>
+                        
+                        <!-- KODE YANG DIPERBAIKI (Format Tanggal & Ikon) -->
+                        <span class="text-xs font-medium text-gray-400 mt-1.5 flex items-center gap-1.5">
+                            <i data-lucide="calendar-clock" class="w-3.5 h-3.5 shrink-0"></i> 
+                            {{ log.waktu_dibuat|date:"l, d F Y - H:i" }} WITA
+                        </span>
+                        
                     </div>
                 {% endfor %}
 
